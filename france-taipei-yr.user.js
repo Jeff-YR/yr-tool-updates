@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         高雄法國台北工作入口｜電腦版
 // @namespace    victory-desktop
-// @version      9.3.2
+// @version      9.3.3
 // @description  V9.1 電腦版：整月個人行程、拍攝溝通、本機業績與完整工作入口
 // @match        http://211.22.207.205/victory/*
 // @match        https://211.22.207.205/victory/*
@@ -3667,10 +3667,10 @@ const createYRPerformanceReader=({signal,onProgress=()=>{},assertLease=()=>{},on
    if(/\/findex\.asp$|\/outside\/login\.asp$|\/victory\/index\.asp$/.test(path)||/身份參數消失|身分參數消失|請重新登入系統|此網頁已經過期/.test(text))throw Error('LOGIN_EXPIRED');
    list.push(w);for(let i=0;i<w.frames.length;i++)walk(w.frames[i]);
   }catch(e){if(e.message==='LOGIN_EXPIRED')throw e;if(e.name==='SecurityError')throw Error('公司頁面已離開同源登入工作階段');else throw e;}};walk(frame.contentWindow);return list;}
- async function poll(frame,fn,timeout=15000){const until=Date.now()+timeout;while(Date.now()<until){check();for(const w of windows(frame)){
+ async function poll(frame,fn,timeout=30000,stage='公司頁面'){const until=Date.now()+timeout;while(Date.now()<until){check();for(const w of windows(frame)){
    if(w.document.readyState==='loading'||w.location.href==='about:blank')continue;
    const result=fn(readers(w),w);if(result!==undefined&&result!==null&&result!==false)return result;
-  }await wait(150);}throw Error('公司頁面讀取逾時；已保留上次成功資料');}
+  }await wait(150);}throw Error(stage+'讀取逾時；已保留上次成功資料，可稍後重試');}
  async function open(path){check();const url=new URL(path,BASE);if(url.origin!==BASE||!/^\/victory\//i.test(url.pathname))throw Error('禁止讀取外部資料來源');
   const f=document.createElement('iframe');f.hidden=true;f.setAttribute('data-victory-editor-frame','performance-reader');
   // No allow-modals: ASP expiration alerts must not block hidden frames.
@@ -3685,7 +3685,7 @@ const createYRPerformanceReader=({signal,onProgress=()=>{},assertLease=()=>{},on
    if(action.origin!==BASE||action.pathname.toLowerCase()!==expected)throw Error('公司查詢表單目的地不符，停止讀取');
    field.form.target='_self';for(const submit of field.form.querySelectorAll('[formtarget]'))submit.formTarget='_self';
    w.document.documentElement.setAttribute('data-yr-before-query',marker);const result=r.setReportFilters(mode,String(y),String(m),end);if(result.reason)throw Error(result.reason);return result.found?true:null;
-  });
+  },30000,(mode==='photo'?'照片加挑':'週年照')+'查詢欄位');
   // Require a new document after submit; pre-submit form values are not evidence of a completed query.
   await poll(frame,(r,w)=>{
    if(w.document.documentElement.getAttribute('data-yr-before-query')===marker)return null;const state=r.queryState(mode);if(!state)return null;
@@ -3695,7 +3695,7 @@ const createYRPerformanceReader=({signal,onProgress=()=>{},assertLease=()=>{},on
    }
    if(mode==='annual'&&eq(state.ym)&&/Jeff/i.test(state.staff||'')&&/週\s*年\s*照/.test(w.document.body?.innerText||''))return true;
    return null;
-  });
+  },30000,(mode==='photo'?'照片加挑':'週年照')+'查詢結果');
  }
  function fatal(error){if(signal.aborted||error.message==='LOGIN_EXPIRED'||/離開同源登入工作階段/.test(error.message))throw error;assertLease();}
  async function contract(row,index,total){
